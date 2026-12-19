@@ -1,9 +1,19 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const assert = require('node:assert/strict');
 const {performance} = require('node:perf_hooks');
 // Exercise the checked-in game logic with inert drawing and input surfaces.
 const file = path.resolve(__dirname, 'index.html');
-const source = fs.readFileSync(file, 'utf8').split('<script>')[1].split('</script>')[0];
+const html = fs.readFileSync(file, 'utf8');
+// The simulated controls below cannot detect missing controls in the real page.
+assert.match(html, /<\/style>[\s\S]*<body\b/i, 'Close the style block before the game body');
+for (const id of ['cv', 'bTrain', 'bRace', 'trackSel']) {
+  assert.ok(html.includes(`id="${id}"`), `Missing game element #${id}`);
+}
+const script = html.match(/<script>([\s\S]*?)<\/script>/i);
+assert.ok(script, 'Missing inline game script');
+const source = script[1];
+assert.equal(source.match(/function\s+draw2D\s*\(/g)?.length, 1, 'Expected one 2D renderer');
 const noop = () => {};
 function setup() {
   const callbacks = {};
