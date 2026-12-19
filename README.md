@@ -12,8 +12,7 @@ with all its learned scores set to zero.
 
 [Watch the one-minute race demo](others/Demo.mp4) · [Final report (PDF)](https://github.com/Shuvro991/ai-racing-league/blob/main/others/Final%20REport.pdf) · [View the final slides](others/Final_Presentation.pptx)
 
-[Update report (PDF)](others/Update_Report.pdf) · [Update slides](others/Update_Presentation.pptx) · [Shuvra’s IEEE report (Word)](https://github.com/Shuvro991/ai-racing-league/blob/main/others/AI-Racing-League-IEEE-Report.docx)
-
+[Update report (PDF)](others/Update_Report.pdf) · [Update slides](others/Update_Presentation.pptx) · 
 ## Play in the browser
 
 The game shown in the slides comes from [the version tested for the report](https://github.com/Shuvro991/ai-racing-league/tree/b9c4b611ff1c69bc91197cca2189a48a24f076da).
