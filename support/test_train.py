@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import train
-from racing.driver import Driver, DriverConfig
+from . import train
+from .racing.driver import Driver, DriverConfig
+
+ENTRY = Path(__file__).resolve().parents[1] / "main.py"
 
 
 class TrainingTests(unittest.TestCase):
@@ -19,7 +21,7 @@ class TrainingTests(unittest.TestCase):
 
     def run_trainer(self, *args):
         return subprocess.run(
-            [sys.executable, train.__file__, "--name", "TestCar", "--seed", "440", *args],
+            [sys.executable, ENTRY, "train", "--name", "TestCar", "--seed", "440", *args],
             cwd=self.root, capture_output=True, text=True, timeout=30,
         )
 
@@ -37,7 +39,7 @@ class TrainingTests(unittest.TestCase):
         driver = Driver(DriverConfig(name="TestCar", epsilon_decay=0.5))
         driver.end_episode()
         driver.save(self.root)
-        with patch.object(train, "__file__", str(self.root / "train.py")), \
+        with patch.object(train, "BUNDLED_DIR", self.root), \
                 patch.object(train, "DRIVERS_DIR", self.drivers):
             self.assertEqual(train.resume_driver("TestCar").epsilon, 0.5)
             for _ in range(8):

@@ -1,8 +1,8 @@
 """Race your trained drivers against each other.
 
-    python race.py                      # use local drivers, or the two bundled drivers
-    python race.py --track twister --laps 3
-    python race.py --headless           # no window, just print results
+    python main.py race                      # use local drivers, or the two bundled drivers
+    python main.py race --track twister --laps 3
+    python main.py race --headless           # no window, just print results
 
 Keys: SPACE restart the race, ESC quit.
 """
@@ -10,10 +10,10 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from racing.checkpoints import load_checkpoint
-from racing.track import Track, TRACKS
-from racing.env import RaceEnv, FPS
-from racing.driver import DRIVERS_DIR
+from .racing.checkpoints import BUNDLED_DIR, load_checkpoint
+from .racing.track import Track, TRACKS
+from .racing.env import RaceEnv, FPS
+from .racing.driver import DRIVERS_DIR
 
 COLORS = {"red": (230, 60, 60), "blue": (70, 120, 240), "green": (70, 200, 100),
           "orange": (250, 150, 40), "purple": (170, 90, 220), "yellow": (240, 220, 60),
@@ -47,13 +47,13 @@ class Racer:
         return min(times) if times else None
 
 
-def load_racers(track):
-    paths = sorted(Path(DRIVERS_DIR).glob("*.npz"))
+def load_racers(track, bundled=False):
+    paths = [] if bundled else sorted(Path(DRIVERS_DIR).glob("*.npz"))
     if not paths:
-        root = Path(__file__).resolve().parent
+        root = BUNDLED_DIR
         paths = [root / name for name in ("Blaze.npz", "Steady.npz") if (root / name).is_file()]
     if not paths:
-        raise SystemExit("No drivers found. Train one first: python train.py --name Blaze")
+        raise SystemExit("No drivers found. Train one first: python main.py train --name Blaze")
     return [Racer(load_checkpoint(p), track) for p in paths]
 
 
@@ -74,15 +74,15 @@ def print_results(racers, laps):
             print(f"{place}. {name:<12} DNF ({r.dnf or 'unfinished'})")
 
 
-def run_headless(track, laps):
-    racers = load_racers(track)
+def run_headless(track, laps, bundled=False):
+    racers = load_racers(track, bundled)
     while any(not r.dnf and r.finished_at is None for r in racers):
         for r in racers:
             r.tick(laps)
     print_results(racers, laps)
 
 
-def run_window(track, laps):
+def run_window(track, laps, bundled=False):
     import pygame
     pygame.init()
     screen = pygame.display.set_mode((1020, 720))
@@ -91,7 +91,7 @@ def run_window(track, laps):
     big = pygame.font.SysFont("arial", 30, bold=True)
     clock = pygame.time.Clock()
 
-    racers = load_racers(track)
+    racers = load_racers(track, bundled)
     road = pygame.Surface(screen.get_size())
     road.fill((40, 120, 50))
     ring = np.vstack([track.left_edge, track.right_edge[::-1]])
@@ -108,7 +108,7 @@ def run_window(track, laps):
             if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                 running = False
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                racers = load_racers(track)
+                racers = load_racers(track, bundled)
 
         for r in racers:
             r.tick(laps)
@@ -143,13 +143,15 @@ def run_window(track, laps):
     print_results(racers, laps)
 
 
-if __name__ == "__main__":
+def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--track", default="speedway", choices=list(TRACKS))
     p.add_argument("--laps", type=int, default=3)
     p.add_argument("--headless", action="store_true")
     p.add_argument("--seed", type=int, help="repeat random tie breaks for a demo")
-    args = p.parse_args()
+    p.add_argument("--bundled", action="store_true",
+                   help="race the supplied drivers even when local saves exist")
+    args = p.parse_args(argv)
     if args.laps < 1:
         p.error("--laps must be positive")
     if args.seed is not None:
@@ -157,4 +159,9 @@ if __name__ == "__main__":
             p.error("--seed must be between 0 and 4294967295")
         np.random.seed(args.seed)
     t = Track(args.track)
-    run_headless(t, args.laps) if args.headless else run_window(t, args.laps)
+    run = run_headless if args.headless else run_window
+    run(t, args.laps, args.bundled)
+
+
+if __name__ == "__main__":
+    main()

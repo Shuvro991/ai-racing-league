@@ -3,11 +3,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-import race
-from racing.driver import Driver, DriverConfig
-from racing.track import Track
+from . import race
+from .racing.driver import Driver, DriverConfig
+from .racing.track import Track
+
+ENTRY = Path(__file__).resolve().parents[1] / "main.py"
 
 
 class RaceTests(unittest.TestCase):
@@ -28,7 +31,7 @@ class RaceTests(unittest.TestCase):
 
     def test_nonpositive_lap_count_is_rejected(self):
         result = subprocess.run(
-            [sys.executable, race.__file__, "--headless", "--laps", "0"],
+            [sys.executable, ENTRY, "race", "--headless", "--laps", "0"],
             cwd=self.folder, text=True, capture_output=True, timeout=10,
         )
         self.assertEqual(result.returncode, 2)

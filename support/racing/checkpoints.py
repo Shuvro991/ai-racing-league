@@ -9,6 +9,8 @@ import numpy as np
 from .driver import Driver, N_STATES
 from .env import ACTIONS
 
+BUNDLED_DIR = Path(__file__).resolve().parents[2] / "data"
+
 
 def validate_config(cfg):
     if not isinstance(cfg.name, str) or not cfg.name.strip() or any(c in cfg.name for c in "/\\:"):

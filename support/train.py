@@ -1,8 +1,8 @@
 """Train an AI driver.
 
 Examples:
-    python train.py --name Rookie --color orange --episodes 25 --seed 440
-    python train.py --name Rookie --resume --episodes 50
+    python main.py train --name Rookie --color orange --episodes 25 --seed 440
+    python main.py train --name Rookie --resume --episodes 50
 """
 import argparse
 import time
@@ -10,13 +10,13 @@ from pathlib import Path
 
 import numpy as np
 
-from racing.checkpoints import load_checkpoint, save_checkpoint, validate_config
-from racing.driver import Driver, DriverConfig, DRIVERS_DIR
-from racing.env import RaceEnv
-from racing.track import Track, TRACKS
+from .racing.checkpoints import BUNDLED_DIR, load_checkpoint, save_checkpoint, validate_config
+from .racing.driver import Driver, DriverConfig, DRIVERS_DIR
+from .racing.env import RaceEnv
+from .racing.track import Track, TRACKS
 
 
-def parse_args():
+def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Train a self-driving race car")
     p.add_argument("--name", default="Rookie")
     p.add_argument("--track", default="speedway", choices=list(TRACKS))
@@ -34,7 +34,7 @@ def parse_args():
     settings.add_argument("--epsilon-decay", type=float)
     settings.add_argument("--top-speed", type=float)
     settings.add_argument("--speed-bonus", type=float)
-    args = p.parse_args()
+    args = p.parse_args(argv)
     if args.episodes < 1:
         p.error("--episodes must be positive")
     if args.seed is not None and not 0 <= args.seed < 2 ** 32:
@@ -56,10 +56,10 @@ def parse_args():
 
 
 def resume_driver(name):
-    # Prefer local progress. Bundled checkpoints beside this script stay unchanged.
+    # Prefer local progress. Bundled checkpoints in data/ stay unchanged.
     saved = Path(DRIVERS_DIR) / f"{name}.npz"
     if not saved.is_file():
-        saved = Path(__file__).resolve().with_name(saved.name)
+        saved = BUNDLED_DIR / saved.name
     if not saved.is_file():
         raise SystemExit(f"No checkpoint for {name}. Omit --resume to train a new driver.")
 
@@ -75,8 +75,8 @@ def resume_driver(name):
     return driver
 
 
-def main():
-    args = parse_args()
+def main(argv=None):
+    args = parse_args(argv)
     if args.seed is not None:
         np.random.seed(args.seed)
 

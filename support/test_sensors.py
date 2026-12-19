@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from racing.track import Track, TRACKS
+from .racing.track import Track, TRACKS
 
 
 class SensorTests(unittest.TestCase):

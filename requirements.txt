@@ -1,2 +1,4 @@
+# Python 3.12 tested. Pygame is needed only for the desktop race viewer.
 numpy
 pygame
+# Optional web logic tests use Node.js. The browser loads Three.js r128 by CDN.
