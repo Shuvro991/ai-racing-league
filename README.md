@@ -6,6 +6,17 @@ Train a self-driving car with tabular Q-learning, then race it against another
 driver. The included drivers both finish Speedway. On Twister they crash, even
 with exploration switched off. The experiments below show where that happens.
 
+## Project materials
+
+| Stage | Report | Slides | Screen capture |
+| --- | --- | --- | --- |
+| Final | [Eight-page report](others/Final_Report.pdf) | [Final presentation](others/Final_Presentation.pptx) | [One-minute demo](others/Demo.mp4) |
+| Update | [Two-page report](others/Update_Report.pdf) | [Update presentation](others/Update_Presentation.pptx) | — |
+
+The update is a retrospective dated 19 December 2026. It reconstructs the
+[first unpacked code snapshot](https://github.com/Shuvro991/ai-racing-league/tree/27e1d2a3648c903fee17c3c7ead81e44be219f68).
+The final report covers the current implementation and experiments.
+
 ## Quick start
 
 Run the following from the repository root. The project was tested with
@@ -137,6 +148,7 @@ changes, tests, experiments and preparation of the project materials.
   the learning environment, the driver and checkpoint handling.
 - [data](data/) contains the original Blaze and Steady models and both
   experiment tables. The environment generates observations during play.
+- [others](others/) contains the reports, slides and a captioned screen capture.
 - [support/archive](support/archive/) preserves the original ZIP uploads
   unchanged for reference. Use the checked-out source to run the current game.
 
