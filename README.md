@@ -2,54 +2,61 @@
 
 **CSE440.1 · Group 10 · North South University**
 
-Train a self-driving car with tabular Q-learning, then race it against another
-driver. The included drivers both finish Speedway. On Twister they crash, even
-with exploration switched off. The experiments below show where that happens.
+Can you beat a car you trained? Set its top speed, let it practise with
+Q-learning and take the wheel against it in the browser.
 
-## Project materials
+In our three-lap Speedway race, Blaze finished in 17.73 seconds and Steady
+in 19.97. On Twister both cars crashed, but Steady made it more than twice
+as far as Blaze. To see what training added, we also tested each driver
+with all its learned scores set to zero.
 
-| Stage | Report | Slides | Screen capture |
-| --- | --- | --- | --- |
-| Final | [Eight-page report](others/Final_Report.pdf) | [Final presentation](others/Final_Presentation.pptx) | [One-minute demo](others/Demo.mp4) |
-| Update | [Two-page report](others/Update_Report.pdf) | [Update presentation](others/Update_Presentation.pptx) | — |
+[Watch the one-minute race demo](others/Demo.mp4) · [Read the final report](others/Final_Report.pdf) · [View the final slides](others/Final_Presentation.pptx)
 
-The update is a retrospective dated 19 December 2026. It reconstructs the
-[first unpacked code snapshot](https://github.com/Shuvro991/ai-racing-league/tree/27e1d2a3648c903fee17c3c7ead81e44be219f68).
-The final report covers the current implementation and experiments.
+## Play in the browser
 
-## Quick start
+The game shown in the slides comes from [the version tested for the report](https://github.com/Shuvro991/ai-racing-league/tree/b9c4b611ff1c69bc91197cca2189a48a24f076da).
+In that checkout, open [support/index.html](https://github.com/Shuvro991/ai-racing-league/blob/b9c4b611ff1c69bc91197cca2189a48a24f076da/support/index.html)
+locally, or run `python main.py web`. Give your driver a name, set its top
+speed and press **Train**. When you're ready, choose **Race (you vs AI)**.
+You drive the white car with the arrow keys, WASD or the on-screen buttons.
+Press **Space** to restart the three-lap race.
 
-Run the following from the repository root. The project was tested with
-Python 3.12, NumPy 2.3.5 and Pygame 2.6.1.
+Switch tracks to see how the same driver takes a different bend. Reloading
+clears the garage, so use Python to keep a driver between sessions. The
+browser uses Three.js from a CDN for 3D and can run in 2D offline.
+
+## Reproduce the races in Python
+
+Run these commands from the project folder. We tested with Python 3.12,
+NumPy 2.3.5 and Pygame 2.6.1.
 
 ```bash
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-The default run prints a one-lap Speedway result with the bundled drivers and
-seed 440. Expect Blaze at 6.00 s and Steady at 6.72 s in simulation time.
-The result is independent of any drivers you have trained locally.
+The default run prints the result of **one lap** of Speedway. With seed 440,
+Blaze takes 6.00 s and Steady takes 6.72 s. The video shows **three laps**
+of Speedway followed by an attempt on Twister. To watch those races, run
+the commands below, closing the first window before starting the second.
 
-| What to do | Command |
-| --- | --- |
-| Watch a three-lap race | `python main.py race --bundled --laps 3 --seed 440` |
-| Change the circuit | `python main.py race --bundled --track twister --laps 1 --seed 440` |
-| Skip the window | `python main.py race --headless --laps 1 --seed 440` |
-| Train and race in a browser | `python main.py web` |
-| List driver settings | `python main.py train --help` |
+```bash
+python main.py race --bundled --track speedway --laps 3 --seed 440
+python main.py race --bundled --track twister --laps 1 --seed 440
+```
 
-In Pygame, press **Space** to restart and **Esc** to quit. Without `--bundled`,
-the race uses all drivers in `./drivers/` if any exist, otherwise it uses the
-two models in [data](data/).
+In Pygame, **Space** restarts the race and **Esc** closes the window. Add
+`--headless` to print the results without opening a window. All lap times use
+the simulation clock, which counts 60 steps per second.
 
-The browser version also opens directly from a local copy of
-[support/index.html](support/index.html). Set a name, colour and learning
-rate, press **Train**, then **Race**. Use the arrows, WASD or touch controls.
-The 3D view requires WebGL and Three.js from a CDN. A 2D fallback is included.
-Browser drivers are kept only in the page session, separate from Python saves.
+The `--bundled` flag selects Blaze and Steady from [data](data/). Without
+it, the race uses the drivers in your local `drivers/` folder if you have
+any. Otherwise it loads the same two cars.
 
-## Train and resume
+## Train a driver, then pick up where you left off
+
+In a fresh checkout, give Rookie 25 practice runs on Speedway. Test it for
+one lap, then switch to Twister for another 25 practice runs.
 
 ```bash
 python main.py train --name Rookie --color yellow --episodes 25 --seed 440
@@ -57,27 +64,77 @@ python main.py race --track speedway --laps 1 --seed 440
 python main.py train --name Rookie --resume --track twister --episodes 25 --seed 440
 ```
 
-The last command continues the same driver to episode 50 on a different
-circuit. The trainer saves every 25 completed episodes and at the end of
-the run. A checkpoint contains the Q-table, settings, episode count and
-best lap. Python keeps one best lap across tracks. A seed controls the new
-run's random choices. The saved file does not store the RNG state.
+Rookie crashed in our first test. The last command should print
+`Resuming Rookie (25 episodes so far)` and finish at episode 50.
 
-Use a new name for another experiment. Use `--overwrite` only for an
-intentional fresh start. To continue a bundled driver, use
-`python main.py train --name Blaze --resume --episodes 1`. Training writes
-to the current working directory's `drivers/` folder and leaves `data/` intact.
+### Why the episode count matters
 
-## How the driver learns
+During training the driver sometimes tries a random move. We call that
+probability *epsilon*. After 25 episodes Rookie had an 82% chance of
+trying a random move. In the original trainer, simply stopping and
+resuming at that point would have cut the chance to 20%.
 
-Five distance sensors each have four possible bins. Three speed bins bring
-the state count to 4⁵ × 3 = 3,072. The driver chooses one of six steering
-and throttle combinations. Forward progress and speed earn rewards, while
-leaving the centreline costs reward and a crash ends the attempt. During
-training, random exploration decays as the episode count grows. At race time
-the driver chooses the highest-valued action, breaking ties at random.
+[The trainer](support/train.py) now recovers epsilon from the saved settings
+and episode count. Rookie resumes at 82% (0.992 raised to the power of 25)
+and reaches 67% at episode 50. Each restart begins a new random sequence,
+so a resumed run can take a different path from an uninterrupted one.
 
-## Reproduce the results
+Every 25 episodes and at the end of training, the trainer saves the Q-table,
+settings, episode count and one best lap across tracks. Use `--resume` to
+continue or `--overwrite` to replace a local driver. Resuming a bundled
+driver writes a local copy. See `python main.py train --help` for settings.
+
+## What the car learns
+
+Five sensors measure how much road is left in different directions.
+The driver groups each reading into four ranges and its speed into three.
+This gives it 4⁵ × 3 = 3,072 possible situations. For each one, the Q-table
+stores a score for each of six actions.
+
+Moving forward earns points. Drifting away from the centre costs points,
+and a crash costs another five and ends the attempt. After each move, the
+driver updates the score for the action it took. In a race, it picks the
+highest score and breaks ties at random.
+
+## Could the cars finish a lap?
+
+For each driver, we compared its saved Q-table with a copy in which every
+score was zero. Both copies kept the same speed and reward settings. We ran
+each car alone with 20 seeds (440–459) on each circuit. These
+[160 trials](data/evaluation.csv) varied the tie breaks while keeping the
+models fixed.
+
+| Track | Driver | Finishes with zero scores | Finishes after training | Median trained lap time |
+| --- | --- | ---: | ---: | ---: |
+| Speedway | Blaze | 0/20 | 20/20 | 6.00 s |
+| Speedway | Steady | 0/20 | 20/20 | 6.72 s |
+| Twister | Blaze | 0/20 | 0/20 | No finish |
+| Twister | Steady | 0/20 | 0/20 | No finish |
+
+On Twister, lap times couldn't tell us which driver got farther. We counted
+how many of the 480 points along the centreline each car passed before it
+crashed. The median was **204 points for Steady (42.5%)** and **87 for
+Blaze (18.1%)**. Both untrained copies reached 16 points (3.3%). The spacing
+between points varies, so these percentages only estimate distance.
+
+## Does a higher training reward mean a better lap?
+
+We trained one more driver from scratch on Speedway for 300 episodes with
+seed 440. Every 25 episodes, we tested that same driver ten times with
+exploration off, using seeds 0–9. The [learning curve](data/learning_curve.csv)
+shows why we checked finishes as well as rewards.
+
+| Training episodes completed | Mean reward over the last 25 episodes | Test laps finished |
+| ---: | ---: | ---: |
+| 125 | 4.09 | 10/10 |
+| 150 | 6.71 | 0/10 |
+| 175 | 19.28 | 10/10 |
+
+At episode 150 the average reward went up, yet the driver failed all ten
+tests. A car can earn points for moving forward and still crash before the
+finish line. We'd need more training runs to tell how often that dip occurs.
+
+### Repeat the experiments and checks
 
 ```bash
 python main.py evaluate > trials.csv
@@ -86,71 +143,43 @@ python -m unittest -v
 node support/test_web.cjs
 ```
 
-The optional Node.js check exercises the browser logic with simulated controls
-and drawing surfaces. It does not test WebGL rendering.
+The first two commands recreate the tables in [data](data/). To repeat
+the full test suite, use the [tested checkout](https://github.com/Shuvro991/ai-racing-league/tree/b9c4b611ff1c69bc91197cca2189a48a24f076da).
+Both the browser launch test and the Node.js checks need `support/index.html`.
+The Node.js checks simulate controls. WebGL rendering needs a separate browser check.
 
-### One-lap trials
+## Code and fixes
 
-[Evaluation data](data/evaluation.csv) covers two circuits, two drivers,
-two policies and 20 seeds (440–459) per combination. Each driver races alone.
-The baseline uses the same configuration and an all-zero Q-table. No learning
-occurs during evaluation. Progress counts centreline indices, which are not
-uniformly spaced in metres.
+[main.py](main.py) starts each mode. For the old `train.py` and `race.py`
+commands, use `python main.py train` and `python main.py race` with the same flags.
 
-| Circuit | Driver | Zero-table finishes | Trained finishes | Median trained finish |
-| --- | --- | ---: | ---: | ---: |
-| Speedway | Blaze | 0/20 | 20/20 | 6.00 s |
-| Speedway | Steady | 0/20 | 20/20 | 6.72 s |
-| Twister | Blaze | 0/20 | 0/20 | No finish |
-| Twister | Steady | 0/20 | 0/20 | No finish |
+| Where to look | What changed and how to check it |
+| --- | --- |
+| [Training](support/train.py) and [saves](support/racing/checkpoints.py) | Invalid settings stop training before a save changes. If writing a new file fails, the last complete save survives. [Training tests](support/test_train.py) cover both cases. |
+| [Race results](support/race.py) | A car that crossed the line second could end up farther past it. We rank finishers by time in both views. [Race tests](support/test_race.py) reproduce this case. |
+| [Track](support/racing/track.py) and [car](support/racing/car.py) | The sensors skip distant sections of road. [Sensor tests](support/test_sensors.py) compare the shortcut with a full scan of each circuit. |
+| [Browser game](https://github.com/Shuvro991/ai-racing-league/blob/b9c4b611ff1c69bc91197cca2189a48a24f076da/support/index.html) | Pausing preserves the current attempt. Changing tracks resets positions. [Browser tests](support/test_web.cjs) also check that steering keys don't interrupt typing a name. |
 
-On Twister the trained drivers reached median progress of 18.1% and 42.5%
-respectively. Both baselines reached 3.3%. These trials vary the tie-breaking
-seed for fixed models. They do not measure variation across 20 training runs.
+The [environment](support/racing/env.py) calculates the reward for each move.
+The [driver](support/racing/driver.py) chooses an action and updates the Q-table.
+[Evaluation](support/evaluate.py) and [training history](support/learning_curve.py)
+produce the two experiment tables. The [original ZIP uploads](support/archive/)
+are kept for reference.
 
-### Learning from scratch
+## Group 10
 
-The [learning curve](data/learning_curve.csv) follows a separate default
-driver trained for 300 Speedway episodes with seed 440. Every 25 episodes,
-ten evaluation runs use seeds 0–9 without changing the training random
-stream. The driver finished 0/10 trials at episode 25 and 10/10 at episode
-300. It also failed all ten at episode 150, so improvement was uneven.
+Alamin Sheikh Naim, Shuvra Saha, Sabbir Ahmed and Arafatul Hasan Sadoy.
 
-## Project roles
+Shuvra (`Shuvro991`) uploaded the original project. His assigned files were
+`__init__.py`, `car.py` and `track.py`. Naim's were `driver.py`, `env.py` and
+`index.html`. Arafatul (`ArafatulHasanSadoy`) took on `train.py` and the
+follow-up fixes, including the sensor optimisation and browser controls.
 
-The Group 10 roster lists Alamin Sheikh Naim, Shuvra Saha, Sabbir Ahmed
-and Arafatul Hasan Sadoy. Shuvra (`Shuvro991`) uploaded the initial project.
-The original file assignments included Shuvra for `__init__.py`, `car.py` and
-`track.py`, and Alamin Sheikh Naim for `driver.py`, `env.py` and `index.html`.
+The [update report](others/Update_Report.pdf) and
+[update slides](others/Update_Presentation.pptx) reconstruct the
+[first unpacked version](https://github.com/Shuvro991/ai-racing-league/tree/27e1d2a3648c903fee17c3c7ead81e44be219f68)
+from the repository. We prepared this retrospective on 19 December 2026.
+The [final materials](others/) include the later fixes and experiments.
 
-Arafatul Hasan Sadoy (`ArafatulHasanSadoy`) took on `train.py` and follow-up
-fixes. The changes to `track.py` cover sensor performance and the changes
-to `index.html` cover controls and game state. The original assignments
-remain with Shuvra and Naim. OpenAI ChatGPT and Codex assisted with code
-changes, tests, experiments and preparation of the project materials.
-
-## Fixes and remarks
-
-| Area | Change | How to check |
-| --- | --- | --- |
-| Imports | The game modules live together in `support/racing/`. | Run `python main.py` on a clean checkout. |
-| Training | The trainer checks settings and Q-tables and reports missing or damaged saves. | Try `--episodes 0` or `--top-speed 0`. No save should change. |
-| Checkpoints | A completed temporary file replaces the previous save. | Resume a driver and check the cumulative episode count. |
-| Racing | Both displays respect terminal states and rank finishers by time. | Compare the desktop and headless races with the same settings. |
-| Sensors | A bounding box skips distant centreline points. | The tests compare it with a full scan on both tracks. |
-| Browser | Pausing keeps the attempt. Changing circuit resets positions and keeps learned values. | Pause, resume and switch tracks. |
-
-## Repository guide
-
-- [main.py](main.py) dispatches training, racing, the browser game and experiments.
-- [support](support/) contains the Python runners, browser game, experiments
-  and tests. [support/racing](support/racing/) implements physics, tracks,
-  the learning environment, the driver and checkpoint handling.
-- [data](data/) contains the original Blaze and Steady models and both
-  experiment tables. The environment generates observations during play.
-- [others](others/) contains the reports, slides and a captioned screen capture.
-- [support/archive](support/archive/) preserves the original ZIP uploads
-  unchanged for reference. Use the checked-out source to run the current game.
-
-The old `python train.py` and `python race.py` commands are now
-`python main.py train` and `python main.py race`. Their flags still work.
+OpenAI ChatGPT and Codex assisted with code changes, tests, experiments,
+writing and editing the reports, preparing the slides and producing the demo.
