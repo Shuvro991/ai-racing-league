@@ -62,3 +62,60 @@ class TrainingTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("--episodes", result.stderr)
                 self.assertEqual(saved.read_bytes(), original)
+
+    def test_existing_save_requires_an_explicit_choice(self):
+        driver = Driver(DriverConfig(name="TestCar"))
+        driver.end_episode()
+        saved = Path(driver.save(self.drivers))
+        original = saved.read_bytes()
+        result = self.run_trainer("--episodes", "2")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--overwrite", result.stderr)
+        self.assertEqual(saved.read_bytes(), original)
+        fresh = self.run_trainer("--overwrite", "--episodes", "2")
+        self.assertEqual(fresh.returncode, 0, fresh.stderr)
+        self.assertEqual(Driver.load(saved).episodes_trained, 2)
+
+    def test_bad_inputs_fail_before_training(self):
+        for option, value in [("--seed", "-1"), ("--top-speed", "0"),
+                              ("--speed-bonus", "inf"), ("--discount", "1.1"),
+                              ("--learning-rate", "nan"), ("--epsilon-decay", "-0.1")]:
+            with self.subTest(option=option):
+                result = self.run_trainer("--episodes", "1", option, value)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(option, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(self.drivers.exists())
+
+    def test_damaged_checkpoint_stays_intact(self):
+        self.drivers.mkdir()
+        saved = self.drivers / "TestCar.npz"
+        saved.write_bytes(b"incomplete")
+        result = self.run_trainer("--resume", "--episodes", "1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot load checkpoint", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(saved.read_bytes(), b"incomplete")
+
+    def test_reject_invalid_q_tables(self):
+        driver = Driver(DriverConfig(name="TestCar"))
+        for table in (driver.q[:1], driver.q.astype(int), driver.q + float("nan")):
+            driver.q = table
+            saved = driver.save(self.drivers)
+            with self.assertRaisesRegex(SystemExit, "invalid Q-table"):
+                train.load_checkpoint(saved)
+
+    def test_interrupted_save_keeps_the_last_complete_file(self):
+        driver = Driver(DriverConfig(name="TestCar"))
+        saved = train.save_checkpoint(driver, self.drivers)
+        original = saved.read_bytes()
+
+        def interrupt(folder):
+            (Path(folder) / saved.name).write_bytes(b"partial")
+            raise OSError("disk full")
+
+        with patch.object(driver, "save", side_effect=interrupt):
+            with self.assertRaisesRegex(SystemExit, "disk full"):
+                train.save_checkpoint(driver, self.drivers)
+        self.assertEqual(saved.read_bytes(), original)
+        self.assertEqual(list(self.drivers.iterdir()), [saved])
