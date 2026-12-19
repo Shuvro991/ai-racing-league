@@ -1,18 +1,19 @@
 """Race your trained drivers against each other.
 
-    python race.py                      # race every driver in ./drivers
+    python race.py                      # use local drivers, or the two bundled drivers
     python race.py --track twister --laps 3
     python race.py --headless           # no window, just print results
 
 Keys: SPACE restart the race, ESC quit.
 """
 import argparse
-import glob
-import os
+from pathlib import Path
+
 import numpy as np
+from racing.checkpoints import load_checkpoint
 from racing.track import Track, TRACKS
 from racing.env import RaceEnv, FPS
-from racing.driver import Driver, DRIVERS_DIR
+from racing.driver import DRIVERS_DIR
 
 COLORS = {"red": (230, 60, 60), "blue": (70, 120, 240), "green": (70, 200, 100),
           "orange": (250, 150, 40), "purple": (170, 90, 220), "yellow": (240, 220, 60),
@@ -25,18 +26,20 @@ class Racer:
         self.env = RaceEnv(track, driver.config.top_speed, driver.config.speed_bonus,
                            max_steps=10 ** 9)
         self.obs = self.env.reset()
-        self.crashed = False
+        self.dnf = None
         self.finished_at = None
 
     def tick(self, laps_needed):
-        if self.crashed or self.finished_at is not None:
+        if self.dnf or self.finished_at is not None:
             return
         action = self.driver.choose(self.obs, explore=False)
         self.obs, _, done, info = self.env.step(action)
         if info["crashed"]:
-            self.crashed = True
+            self.dnf = "crashed"
         elif self.env.laps >= laps_needed:
             self.finished_at = self.env.steps / FPS
+        elif done or self.env.steps >= laps_needed * 4000:
+            self.dnf = "unfinished"
 
     @property
     def best_lap(self):
@@ -45,31 +48,37 @@ class Racer:
 
 
 def load_racers(track):
-    paths = sorted(glob.glob(os.path.join(DRIVERS_DIR, "*.npz")))
+    paths = sorted(Path(DRIVERS_DIR).glob("*.npz"))
+    if not paths:
+        root = Path(__file__).resolve().parent
+        paths = [root / name for name in ("Blaze.npz", "Steady.npz") if (root / name).is_file()]
     if not paths:
         raise SystemExit("No drivers found. Train one first: python train.py --name Blaze")
-    return [Racer(Driver.load(p), track) for p in paths]
+    return [Racer(load_checkpoint(p), track) for p in paths]
+
+
+def standings(racers):
+    # Laps are sampled at discrete time steps. A later finisher can overshoot
+    # the line by more distance, so rank finishers by time in both displays.
+    return sorted(racers, key=lambda r: (0, r.finished_at) if r.finished_at is not None
+                  else (1, -r.env.total_progress))
 
 
 def print_results(racers, laps):
     print(f"\n--- Results ({laps} laps) ---")
-    ranked = sorted(racers, key=lambda r: (r.finished_at is None,
-                                           r.finished_at or -r.env.total_progress))
-    for place, r in enumerate(ranked, 1):
+    for place, r in enumerate(standings(racers), 1):
         name = r.driver.config.name
         if r.finished_at is not None:
             print(f"{place}. {name:<12} {r.finished_at:6.2f}s  best lap {r.best_lap:.2f}s")
         else:
-            print(f"{place}. {name:<12} DNF ({'crashed' if r.crashed else 'unfinished'})")
+            print(f"{place}. {name:<12} DNF ({r.dnf or 'unfinished'})")
 
 
 def run_headless(track, laps):
     racers = load_racers(track)
-    for _ in range(laps * 4000):
+    while any(not r.dnf and r.finished_at is None for r in racers):
         for r in racers:
             r.tick(laps)
-        if all(r.crashed or r.finished_at is not None for r in racers):
-            break
     print_results(racers, laps)
 
 
@@ -107,7 +116,7 @@ def run_window(track, laps):
         screen.blit(road, (0, 0))
         for r in racers:
             col = COLORS.get(r.driver.config.color, (200, 200, 200))
-            if r.crashed:
+            if r.dnf:
                 col = (110, 110, 110)
             x, y = r.env.car.pos
             h = r.env.car.heading
@@ -116,11 +125,15 @@ def run_window(track, laps):
             pygame.draw.line(screen, (20, 20, 20), (x, y), nose, 3)
 
         # leaderboard
-        order = sorted(racers, key=lambda r: -r.env.total_progress)
-        for i, r in enumerate(order):
+        for i, r in enumerate(standings(racers)):
             c = COLORS.get(r.driver.config.color, (200, 200, 200))
             bl = f"{r.best_lap:.2f}s" if r.best_lap else "--"
-            status = "CRASHED" if r.crashed else (f"FINISHED {r.finished_at:.1f}s" if r.finished_at else f"lap {r.env.laps + 1}/{laps}")
+            if r.dnf:
+                status = r.dnf.upper()
+            elif r.finished_at is not None:
+                status = f"FINISHED {r.finished_at:.1f}s"
+            else:
+                status = f"lap {r.env.laps + 1}/{laps}"
             text = f"{i + 1}. {r.driver.config.name}  {status}  best {bl}"
             screen.blit(font.render(text, True, c), (360, 250 + i * 24))
         screen.blit(big.render(f"Track: {track.name}", True, (255, 255, 255)), (360, 205))
@@ -135,6 +148,13 @@ if __name__ == "__main__":
     p.add_argument("--track", default="speedway", choices=list(TRACKS))
     p.add_argument("--laps", type=int, default=3)
     p.add_argument("--headless", action="store_true")
+    p.add_argument("--seed", type=int, help="repeat random tie breaks for a demo")
     args = p.parse_args()
+    if args.laps < 1:
+        p.error("--laps must be positive")
+    if args.seed is not None:
+        if not 0 <= args.seed < 2 ** 32:
+            p.error("--seed must be between 0 and 4294967295")
+        np.random.seed(args.seed)
     t = Track(args.track)
     run_headless(t, args.laps) if args.headless else run_window(t, args.laps)
