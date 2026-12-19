@@ -65,6 +65,13 @@ class Track:
 
     def on_track(self, points):
         """Vectorised check: which of the given points are on the asphalt?"""
-        diff = points[:, None, :] - self.center[None, :, :]
-        d = np.sqrt((diff ** 2).sum(axis=2)).min(axis=1)
-        return d <= self.half_width
+        if not len(points):
+            return np.empty(0, dtype=bool)
+        # Sensor rays cover a small part of the circuit. A centre outside the
+        # expanded sensor bounds cannot be within road width of any sample.
+        low = points.min(axis=0) - self.half_width
+        high = points.max(axis=0) + self.half_width
+        nearby = self.center[((self.center >= low) & (self.center <= high)).all(axis=1)]
+        dx = points[:, 0, None] - nearby[:, 0]
+        dy = points[:, 1, None] - nearby[:, 1]
+        return (np.sqrt(dx * dx + dy * dy) <= self.half_width).any(axis=1)
