@@ -54,6 +54,17 @@ press **Train**, then **Race**. Use the arrow keys, WASD or the touch buttons.
 The 3D view loads Three.js from a CDN. The 2D view works without it.
 Browser drivers live in the current page and are separate from Python saves.
 
+## Project roles
+
+Shuvro (`Shuvro991`) uploaded the initial project. The original file
+assignments included Shuvro for `__init__.py`, `car.py` and `track.py`,
+and Alamin Sheikh Naim for `driver.py`, `env.py` and `index.html`.
+
+Arafatul Hasan Sadoy (`ArafatulHasanSadoy`) took on `train.py` and the
+follow-up fixes below. His changes to `track.py` cover sensor performance,
+and his changes to `index.html` cover controls and game state. The original
+track and browser assignments remain with Shuvro and Naim respectively.
+
 ## Fixes and remarks
 
 | Area | Change | How to check |
