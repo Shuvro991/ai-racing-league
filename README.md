@@ -10,7 +10,7 @@ in 19.97. On Twister both cars crashed, but Steady made it more than twice
 as far as Blaze. To see what training added, we also tested each driver
 with all its learned scores set to zero.
 
-[Watch the one-minute race demo](others/Demo.mp4) · [Final report (PDF)](https://github.com/Shuvro991/ai-racing-league/blob/main/others/Final%20REport.pdf) · [View the final slides](others/Final_Presentation.pptx)
+[Watch the one-minute race demo](https://github.com/Shuvro991/ai-racing-league/blob/main/others/Demo%20video%20(1).mp4) · [Final report (PDF)](https://github.com/Shuvro991/ai-racing-league/blob/main/others/Final%20REport.pdf) · [View the final slides](others/Final_Presentation.pptx)
 
 [Update report (PDF)](others/Update_Report.pdf) · [Update slides](others/Update_Presentation.pptx) · 
 ## Play in the browser
