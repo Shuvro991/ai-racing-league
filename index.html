@@ -205,7 +205,7 @@ function encode(sens, spd) {
 function newDriver() {
   return { name: $('name').value.trim() || 'Driver', color: $('color').value,
            lr: +$('lr').value, gamma: 0.95, eps: 1, top: +$('top').value, bonus: +$('bonus').value,
-           Q: new Float32Array(NS * 6), episodes: 0, best: null, crashes: 0, history: [] };
+           Q: new Float32Array(NS * 6), episodes: 0, best: {}, crashes: 0, history: [] };
 }
 function bestAction(d, s) {
   let best = -1e9, ties = [];
@@ -241,7 +241,7 @@ function trainSteps(n, budgetMs) {
     tr.s = s2;
     if (done) {
       drv.episodes++; if (c.crashed) drv.crashes++; drv.history.push(tr.ret); tr.ret = 0;
-      for (const t of c.lapTimes) if (drv.best === null || t < drv.best) drv.best = t;
+      for (const t of c.lapTimes) drv.best[track.name] = Math.min(drv.best[track.name] ?? Infinity, t);
       drv.eps = Math.max(0.02, drv.eps * 0.992);
       startEpisode();
     }
@@ -251,11 +251,28 @@ function trainSteps(n, budgetMs) {
 
 function startTrain() {
   if (!drv) { drv = newDriver(); garage.push(drv); }
-  tr = { ret: 0 }; startEpisode(); mode = 'train';
+  if (race) clearRace();
+  if (!tr) { tr = { ret: 0 }; startEpisode(); }
+  mode = 'train';
   $('bTrain').textContent = 'Pause';
+}
+function releaseKeys() {
+  for (const key in keys) keys[key] = 0;
+}
+function clearRace() {
+  race = null;
+  releaseKeys();
+  $('board').textContent = garage.length ? 'Press Race to start a new race.' : 'Train a driver first.';
+}
+function clearTrainingPanel() {
+  $('tiles').innerHTML = '';
+  const chart = $('chart');
+  chart.getContext('2d').clearRect(0, 0, chart.width, chart.height);
 }
 function startRace() {
   if (!garage.length) { $('stats').textContent = 'Train a driver first.'; return; }
+  releaseKeys();
+  clearTrainingPanel();
   mode = 'race'; $('bTrain').textContent = 'Train';
   race = { cars: garage.map(d => ({ name: d.name, color: d.color, d, car: newCar(d.top), ai: true, done: null })) };
   race.cars.push({ name: 'You', color: '#ffffff', car: newCar(6), ai: false, done: null });
@@ -300,7 +317,7 @@ function drawCar(c, color, name) {
 }
 function draw2D() {
   g.drawImage(track.bg, 0, 0);
-  if (mode === 'train' && tr) {
+  if (mode !== 'race' && tr) {
     const c = tr.car;
     g.strokeStyle = 'rgba(255,226,90,.85)'; g.lineWidth = 2.5; g.shadowColor = 'rgba(255,200,40,.9)'; g.shadowBlur = 10;
     c.sens.forEach((r, i) => {
@@ -318,7 +335,8 @@ function draw2D() {
 }
 function updateText() {
   if (mode === 'train' || (mode === 'idle' && drv)) {
-    const best = drv.best ? drv.best.toFixed(2) + 's' : '--';
+    const lap = drv.best[track.name];
+    const best = lap ? lap.toFixed(2) + 's' : '--';
     $('stats').textContent = `${drv.name} · ${mode === 'train' ? 'training…' : 'paused'}`;
     $('tiles').innerHTML = `<div class="tile"><small>Episode</small><b>${drv.episodes}</b></div><div class="tile"><small>Crashes</small><b>${drv.crashes}</b></div><div class="tile"><small>Best lap</small><b>${best}</b></div><div class="tile"><small>Exploring</small><b>${(drv.eps * 100).toFixed(0)}%</b><div class="bar"><i style="width:${drv.eps * 100}%"></i></div></div>`;
     drawChart();
@@ -326,11 +344,15 @@ function updateText() {
   if (race) {
     const rows = [...race.cars].sort((a, b) =>
       (a.done === null) - (b.done === null) || (a.done ?? 0) - (b.done ?? 0) || b.car.total - a.car.total);
-    $('board').innerHTML = rows.map((r, i) => {
+    $('board').replaceChildren(...rows.map((r, i) => {
       const t = r.car.lapTimes.length ? Math.min(...r.car.lapTimes).toFixed(2) + 's' : '--';
       const st = r.done !== null ? `finished ${r.done.toFixed(1)}s` : r.car.crashed ? 'crashed' : `lap ${Math.min(r.car.laps + 1, LAPS)}/${LAPS}`;
-      return `<div><b style="color:${r.color === '#ffffff' ? 'inherit' : r.color}">${i + 1}. ${r.name}</b> — ${st} — best lap ${t}</div>`;
-    }).join('');
+      const row = document.createElement('div'), label = document.createElement('b');
+      label.style.color = r.color === '#ffffff' ? 'inherit' : r.color;
+      label.textContent = `${i + 1}. ${r.name}`;
+      row.append(label, ` — ${st} — best lap ${t}`);
+      return row;
+    }));
     if (mode === 'race') $('stats').textContent = 'Race on! Drive with arrows or WASD.';
   }
 }
@@ -539,13 +561,13 @@ function makeCarMesh(color, name) {
 }
 
 function carsToShow() {
-  if (mode === 'train' && tr) return [[drv, tr.car, drv.color, drv.name]];
+  if (mode !== 'race' && tr) return [[drv, tr.car, drv.color, drv.name]];
   if (race) return race.cars.map(r => [r, r.car, r.color, r.name]);
   return [];
 }
 function focusCar() {
   if (mode === 'race' && race) return race.cars[race.cars.length - 1].car;
-  if (mode === 'train' && tr) return tr.car;
+  if (tr) return tr.car;
   return null;
 }
 function syncCars() {
@@ -630,16 +652,32 @@ function loop() {
 
 // ---------- UI wiring ----------
 ['lr', 'bonus', 'top'].forEach(id => $(id).oninput = () => $(id + 'V').textContent = $(id).value);
-$('trackSel').onchange = () => buildTrack($('trackSel').value);
-$('bTrain').onclick = () => { if (mode === 'train') { mode = 'idle'; $('bTrain').textContent = 'Train'; } else startTrain(); };
+$('trackSel').onchange = () => {
+  buildTrack($('trackSel').value);
+  // Keep learned Q-values, but positions and lap progress belong to one circuit.
+  if (tr) { tr.ret = 0; startEpisode(); }
+  if (race) startRace();
+};
+$('bTrain').onclick = () => {
+  if (mode === 'train') { mode = 'idle'; $('bTrain').textContent = 'Resume'; }
+  else startTrain();
+};
 $('bRace').onclick = startRace;
-$('bNew').onclick = () => { drv = null; mode = 'idle'; $('bTrain').textContent = 'Train'; $('stats').textContent = 'Set up a new driver, then press Train.'; };
+$('bNew').onclick = () => {
+  drv = null; tr = null; mode = 'idle';
+  clearRace(); clearTrainingPanel();
+  $('bTrain').textContent = 'Train';
+  $('stats').textContent = 'Set up a new driver, then press Train.';
+};
 const map = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
+const driveKey = e => map[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+addEventListener('blur', releaseKeys);
 addEventListener('keydown', e => {
-  if (e.code === 'Space' && mode === 'race') { e.preventDefault(); startRace(); }
-  const k = map[e.key]; if (k) { keys[k] = 1; e.preventDefault(); }
+  if (mode !== 'race' || e.target.closest?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) startRace(); return; }
+  const k = driveKey(e); if (k) { keys[k] = 1; e.preventDefault(); }
 });
-addEventListener('keyup', e => { const k = map[e.key]; if (k) keys[k] = 0; });
+addEventListener('keyup', e => { const k = driveKey(e); if (k) keys[k] = 0; });
 document.querySelectorAll('#pad button').forEach(b => {
   b.onpointerdown = e => { keys[b.dataset.k] = 1; e.preventDefault(); };
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => keys[b.dataset.k] = 0));
