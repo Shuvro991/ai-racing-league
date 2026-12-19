@@ -10,13 +10,15 @@ in 19.97. On Twister both cars crashed, but Steady made it more than twice
 as far as Blaze. To see what training added, we also tested each driver
 with all its learned scores set to zero.
 
-[Watch the one-minute race demo](others/Demo.mp4) · [Read the final report](https://github.com/Shuvro991/ai-racing-league/blob/main/others/AI-Racing-League-IEEE-Report.docx) · [View the final slides](others/Final_Presentation.pptx)
+[Watch the one-minute race demo](others/Demo.mp4) · [Final report (PDF)](others/Final_Report.pdf) · [View the final slides](others/Final_Presentation.pptx)
+
+[Update report (PDF)](others/Update_Report.pdf) · [Update slides](others/Update_Presentation.pptx) · [Shuvra’s IEEE report (Word)](https://github.com/Shuvro991/ai-racing-league/blob/main/others/AI-Racing-League-IEEE-Report.docx)
 
 ## Play in the browser
 
 The game shown in the slides comes from [the version tested for the report](https://github.com/Shuvro991/ai-racing-league/tree/b9c4b611ff1c69bc91197cca2189a48a24f076da).
-In that checkout, open [support/index.html](https://github.com/Shuvro991/ai-racing-league/blob/b9c4b611ff1c69bc91197cca2189a48a24f076da/support/index.html)
-locally, or run `python main.py web`. Give your driver a name, set its top
+In your local copy, open [support/index.html](support/index.html) or run
+`python main.py web`. Give your driver a name, set its top
 speed and press **Train**. When you're ready, choose **Race (you vs AI)**.
 You drive the white car with the arrow keys, WASD or the on-screen buttons.
 Press **Space** to restart the three-lap race.
@@ -143,8 +145,8 @@ python -m unittest -v
 node support/test_web.cjs
 ```
 
-The first two commands recreate the tables in [data](data/). To repeat
-the full test suite, use the [tested checkout](https://github.com/Shuvro991/ai-racing-league/tree/b9c4b611ff1c69bc91197cca2189a48a24f076da).
+The first two commands recreate the tables in [data](data/). Run the tests
+from the same project folder.
 Both the browser launch test and the Node.js checks need `support/index.html`.
 The Node.js checks simulate controls. WebGL rendering needs a separate browser check.
 
@@ -158,7 +160,7 @@ commands, use `python main.py train` and `python main.py race` with the same fla
 | [Training](support/train.py) and [saves](support/racing/checkpoints.py) | Invalid settings stop training before a save changes. If writing a new file fails, the last complete save survives. [Training tests](support/test_train.py) cover both cases. |
 | [Race results](support/race.py) | A car that crossed the line second could end up farther past it. We rank finishers by time in both views. [Race tests](support/test_race.py) reproduce this case. |
 | [Track](support/racing/track.py) and [car](support/racing/car.py) | The sensors skip distant sections of road. [Sensor tests](support/test_sensors.py) compare the shortcut with a full scan of each circuit. |
-| [Browser game](https://github.com/Shuvro991/ai-racing-league/blob/b9c4b611ff1c69bc91197cca2189a48a24f076da/support/index.html) | Pausing preserves the current attempt. Changing tracks resets positions. [Browser tests](support/test_web.cjs) also check that steering keys don't interrupt typing a name. |
+| [Browser game](support/index.html) | Pausing preserves the current attempt. Changing tracks resets positions. [Browser tests](support/test_web.cjs) also check that steering keys don't interrupt typing a name. |
 
 The [environment](support/racing/env.py) calculates the reward for each move.
 The [driver](support/racing/driver.py) chooses an action and updates the Q-table.
